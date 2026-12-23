@@ -1,0 +1,33 @@
+name: APK
+on: workflow_dispatch
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: 21 }
+      - name: Build
+        run: |
+          unzip analog-app.zip -d www
+          npm init -y
+          npm i @capacitor/core@7 @capacitor/cli@7 @capacitor/android@7 @capacitor/filesystem@7 @capacitor/share@7 @capgo/capacitor-media-session@7 jszip@3.10.1 lamejs@1.2.1 @fontsource/nunito@5
+          cp node_modules/jszip/dist/jszip.min.js node_modules/lamejs/lame.min.js www/
+          F=node_modules/@fontsource/nunito
+          cp -r $F/files www/files
+          cat $F/400.css $F/600.css $F/800.css > www/font.css
+          sed -i 's#https://cdnjs[^"]*jszip.min.js#jszip.min.js#; s#https://cdn.jsdelivr[^"]*lame.min.js#lame.min.js#; s#https://fonts.googleapis.com[^"]*#font.css#' www/index.html
+          npx cap init "Аналог" app.analog.player --web-dir=www
+          npx cap add android
+          M=android/app/src/main/AndroidManifest.xml
+          sed -i 's#</manifest>#<uses-permission android:name="android.permission.FOREGROUND_SERVICE"/><uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK"/></manifest>#' $M
+          R=android/app/src/main/res
+          rm -rf $R/mipmap-anydpi-v26
+          for f in $R/mipmap-*/ic_launcher*.png; do cp www/icon.png $f; done
+          cd android && ./gradlew assembleDebug
+      - uses: actions/upload-artifact@v4
+        with:
+          name: analog-apk
+          path: android/app/build/outputs/apk/debug/app-debug.apk
